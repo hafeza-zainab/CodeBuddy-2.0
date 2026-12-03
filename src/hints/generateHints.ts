@@ -256,6 +256,17 @@ function sanitizeText(value: string): string {
     .trim();
 }
 
+/** Remove accidental Markdown wrappers while preserving the code inside them. */
+function sanitizeCode(value: string): string {
+  return value
+    .trim()
+    .replace(/^```[A-Za-z0-9+#.-]*\s*(?:\r?\n)?/, '')
+    .replace(/(?:\r?\n)?```\s*$/, '')
+    .replace(/^`+\s*/, '')
+    .replace(/\s*`+$/, '')
+    .trim();
+}
+
 function normalizeLanguage(language: string | undefined, fallback: string): string {
   const normalized = sanitizeText(language ?? '').toLowerCase();
   return ['python', 'javascript', 'java', 'text'].includes(normalized)
@@ -272,7 +283,7 @@ function splitFix(fullFix: string, fallbackLanguage: TraceLanguage): Pick<HintSe
     return '';
   });
   const fixExplanation = sanitizeText(explanation);
-  const fixCode = blocks.join('\n\n').trim();
+  const fixCode = sanitizeCode(blocks.join('\n\n'));
   return {
     fix: [fixExplanation, fixCode].filter(Boolean).join('\n'),
     fixExplanation,
@@ -454,10 +465,7 @@ function decodeHintFields(responseText: string): HintSet | null {
     const nudge = sanitizeText(fields.nudge);
     const pointer = sanitizeText(fields.pointer);
     const fixExplanation = sanitizeText(fields.fix_explanation);
-    const fixCode = fields.fix_code
-      .replace(/^```[A-Za-z0-9+#.-]*\s*\n?/, '')
-      .replace(/\n?```\s*$/, '')
-      .trim();
+    const fixCode = sanitizeCode(fields.fix_code);
     const fixLanguage = normalizeLanguage(fields.fix_language, 'text');
     return {
       nudge,

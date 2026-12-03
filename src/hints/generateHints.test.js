@@ -247,6 +247,40 @@ test('removes bullet markers and literal Markdown characters from AI hint levels
   assert.equal(result.fixCode, 'payload.get("count")');
 });
 
+test('strips single backticks, tagged fences, and preserves already-clean Gemini code', async (t) => {
+  const cases = [
+    ['single backticks', '`user?.profile`', 'user?.profile'],
+    ['language-tagged fence', '```javascript\nuser?.profile\n```', 'user?.profile'],
+    ['already-clean code', 'user?.profile', 'user?.profile'],
+  ];
+
+  for (const [label, modelCode, expected] of cases) {
+    await t.test(label, async () => {
+      const result = await generateHints(sampleTrace('TypeError', 'javascript'), undefined, {
+        apiKey: 'test-key',
+        fetcher: async () => generatedResponse({
+          nudge: 'Check the value.',
+          pointer: 'The value may be missing.',
+          fix_explanation: 'Guard the access.',
+          fix_code: modelCode,
+          fix_language: 'javascript',
+        }),
+      });
+
+      assert.equal(result.fixCode, expected);
+      assert.doesNotMatch(result.fixCode, /`/);
+    });
+  }
+});
+
+test('template full-fix code is returned without Markdown fence wrappers', async () => {
+  const trace = parseStackTrace('CustomFailure: bad value\n    at run (/repo/src/app.js:9:2)');
+  const result = await generateHints(trace, undefined, { apiKey: '' });
+  assert.equal(result.source, 'template');
+  assert.ok(result.fixCode);
+  assert.doesNotMatch(result.fixCode, /```|^`|`$/);
+});
+
 test('leniently extracts the first JSON object from surrounding model text', async () => {
   const fields = generatedHints({ nudge: 'Nudge from JSON.' });
   const result = await generateHints(sampleTrace(), undefined, {
